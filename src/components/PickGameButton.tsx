@@ -1,46 +1,34 @@
-import { getPlayersQueue, deletePlayerFromQueue } from '../data/playerStore';
-import { promises as fs } from 'fs';
+import React from "react";
 
-const CURRENT_SESSION_PATH = './src/data/currentSession.json';
-const BADMINTON_SESSION_PATH = './src/data/badmintonSession.json';
-
-let nextGameNumber = 1;
-
-export async function getCurrentSession() {
-  try {
-    const data = await fs.readFile(CURRENT_SESSION_PATH, 'utf-8');
-    return JSON.parse(data);
-  } catch {
-    return [];
-  }
-}
-
-export async function getBadmintonSession() {
-  try {
-    const data = await fs.readFile(BADMINTON_SESSION_PATH, 'utf-8');
-    return JSON.parse(data);
-  } catch {
-    return { courts: [] };
-  }
+function uuidv4() {
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {
+    const r = Math.random() * 16 | 0, v = c === 'x' ? r : (r & 0x3 | 0x8);
+    return v.toString(16);
+  });
 }
 
 export async function updateBadmintonSession(sessionId, courtNumber, gameInProgress) {
-  const badmintonSession = await getBadmintonSession();
-  const court = badmintonSession.courts.find(c => c.courtNumber === courtNumber);
-
-  if (court) {
-    court.gameInProgress = gameInProgress;
-    court.sessionId = sessionId;
-    await fs.writeFile(BADMINTON_SESSION_PATH, JSON.stringify(badmintonSession, null, 2));
-  } else {
+  const currentSession = JSON.parse(localStorage.getItem('badmintonSession') || '[]');
+ 
+  
+  let court = currentSession.courts.find(c => c.courtNumber === courtNumber);
+  if (!court) {
     throw new Error(`Court number ${courtNumber} not found.`);
   }
+  court.gameInProgress = gameInProgress;
+  court.sessionId = sessionId;
+  localStorage.setItem('badmintonSession', JSON.stringify(currentSession));
+  
+}
+
+export async function deletePlayerFromQueue(guid) {
+  let players = JSON.parse(localStorage.getItem('playersQueue') || '[]');
+  players = players.filter(p => p.guid !== guid);
+  localStorage.setItem('playersQueue', JSON.stringify(players));
 }
 
 export async function addPlayersToSession(sessionId) {
-  const players = await getPlayersQueue();
-  const PLAYER_GAMES_PATH = './src/data/playerGames.json';
-  const GAME_HISTORY_PATH = './src/data/gameHistory.json';
+  let players = JSON.parse(localStorage.getItem('playersQueue') || '[]');
 
   if (players.length === 0) {
     throw new Error("No players available to pick a game.");
@@ -48,27 +36,14 @@ export async function addPlayersToSession(sessionId) {
     throw new Error("Not enough players to pick a game. At least 4 players are required.");
   }
 
-  // Get playerGames
-  let playerGames = [];
-  try {
-    const data = await fs.readFile(PLAYER_GAMES_PATH, 'utf-8');
-    playerGames = JSON.parse(data);
-  } catch {
-    playerGames = [];
-  }
+  // Read player games 
+  let playerGames = JSON.parse(localStorage.getItem('playerGames') || '[]');
 
-  // Get gameHistory
-  let gameHistory = [];
-  try {
-    const data = await fs.readFile(GAME_HISTORY_PATH, 'utf-8');
-    gameHistory = JSON.parse(data);
-  } catch {
-    gameHistory = [];
-  }
+  // Read game history
+  let gameHistory = JSON.parse(localStorage.getItem('gameHistory') || '[]');
 
-  // Use static variable for gameNumber
-  const gameNumber = nextGameNumber++;
-  console.log(`Next game number: ${gameNumber}`);
+  // use static variable to track next game number
+  let gameNumber = (gameHistory.reduce((max, g) => Math.max(max, g.gameNumber || 0), 0) || 0) + 1;
 
   // Sort players by least games played
   const sortedPlayers = [...players].sort((a, b) => {
@@ -77,7 +52,7 @@ export async function addPlayersToSession(sessionId) {
     return (pa?.noOfGamesPlayed || 0) - (pb?.noOfGamesPlayed || 0);
   });
 
-  // Helper to check if a group of 4 has played together
+  // Helper to check if a group of four has played together
   function groupPlayedTogether(group) {
     const groupGuids = group.map(p => p.guid).sort();
     return gameHistory.some(g => {
@@ -136,41 +111,54 @@ export async function addPlayersToSession(sessionId) {
     shuffledPlayers = sortedPlayers.slice(0, 4);
   }
 
-  const sesstionStartTime = new Date().toISOString();
-  const currentSession = await getCurrentSession();
-  currentSession.push({ sessionId: sessionId, startTime: sesstionStartTime, players: shuffledPlayers, gameNumber });
-  await fs.writeFile(CURRENT_SESSION_PATH, JSON.stringify(currentSession, null, 2));  
+  const sessionStartTime = new Date().toISOString();
+  const currentSession = JSON.parse(localStorage.getItem('currentSession') || '[]');
 
-  for (const player of shuffledPlayers) {
-    await deletePlayerFromQueue(player.guid);
+  // Add to current sessions
+  currentSession.push({
+    sessionId,
+    startTime: sessionStartTime,
+    players: shuffledPlayers,
+    gameNumber
+  });
+  localStorage.setItem('currentSession', JSON.stringify(currentSession));
+
+  // Remove these players from playersQueue
+  for (const p of shuffledPlayers) {
+    await deletePlayerFromQueue(p.guid);
   }
+  
 
   return shuffledPlayers;
+
 }
 
 
+export default function PickGameButton({ onPick }: { onPick?: () => void }) {
+  const pickGame = async () => {
+    const badmintonSession = JSON.parse(localStorage.getItem('badmintonSession') || '{"courts": []}');  
+    
 
-export async function pickGame() {
-  const badmintonSession = await getBadmintonSession();
-  let players;
-
-  for (const court of badmintonSession.courts) {
-    if (!court.gameInProgress) {
-      console.log(`Picking game for court ${court.courtNumber}`);
-      try {
-        players = await addPlayersToSession(court.sessionId);
-        await updateBadmintonSession(court.sessionId, court.courtNumber, true);
-        console.log(`Game started on court ${court.courtNumber} with session ID ${court.sessionId}`);
-      } catch (error) {
-        console.error(`Error picking game for court ${court.courtNumber}: ${error.message}`);
+    for (const court of badmintonSession.courts) {
+      let players;
+      if (!court.gameInProgress) {
+        console.log(`Picking game for court ${court.courtNumber}`);
+        try {
+          players = await addPlayersToSession(court.sessionId);
+          await updateBadmintonSession(court.sessionId, court.courtNumber, true);
+          console.log(`Game started on court ${court.courtNumber} with session ID ${court.sessionId}`);
+        }
+        catch(error) {
+          console.error(`Error picking game for court ${court.courtNumber}: ${error.message}`);
+        }
+        
       }
-    }
-  }
+    }    
+  };
 
-  return players
-
-}
-
-export function resetGameNumber() {
-  nextGameNumber = 1;
+  return (
+    <button onClick={pickGame} className="px-6 py-3 bg-teal-600 text-white rounded-lg shadow hover:bg-teal-700 transition">
+      Pick Game
+    </button>
+  );
 }

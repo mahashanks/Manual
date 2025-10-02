@@ -6,13 +6,18 @@ interface DeletePlayerFormProps {
 }
 
 export default function DeletePlayerForm({ guid, onDeleted }: DeletePlayerFormProps) {
-  async function handleDelete(e: React.FormEvent) {
+  function handleDelete(e: React.FormEvent) {
     e.preventDefault();
-    await fetch('/api/delete-player', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ guid }),
-    });
+    let players = [];
+    const stored = localStorage.getItem('players');
+    if (stored) players = JSON.parse(stored);
+    players = players.filter((p: { guid: string }) => p.guid !== guid);
+    localStorage.setItem('players', JSON.stringify(players));
+    localStorage.setItem('playersQueue', JSON.stringify(players));
+
+    const playerGames = JSON.parse(localStorage.getItem('playerGames') || '[]');
+    const updatedPlayerGames = playerGames.filter((pg: { guid: string }) => pg.guid !== guid);
+    localStorage.setItem('playerGames', JSON.stringify(updatedPlayerGames));
     if (onDeleted) onDeleted();
     else window.location.reload();
   }

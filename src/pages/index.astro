@@ -1,30 +1,6 @@
 ---
-
-import PlayerList from '../components/PlayerList';
-import BadmintonSession from '../components/BadmintonSession';
-import fs from 'fs/promises';
-import { getPlayers, getPlayersQueue } from '../data/playerStore.js';
-
-
-// Fetch all data
-const [playersQueue, allPlayers, playerGames] = await Promise.all([
-  getPlayersQueue(),
-  getPlayers(),
-  fs.readFile('src/data/playerGames.json', 'utf-8').then(JSON.parse).catch(() => [])
-]);
-
-// Build the list to display: for each guid in playersQueue, get name, arrivedDateTime from players, and noOfGamesPlayed from playerGames
-const players = playersQueue.map(q => {
-  const player = allPlayers.find(p => p.guid === q.guid) || {};
-  const games = playerGames.find(g => g.guid === q.guid) || { noOfGamesPlayed: 0 };
-  return {
-    guid: q.guid,
-    name: player.name || '',
-    arrivedDateTime: player.arrivedDateTime ? player.arrivedDateTime.split(':').slice(0,2).join(':') : '',
-    noOfGamesPlayed: games.noOfGamesPlayed
-  };
-});
-
+import SessionAndPlayerList from '../components/SessionAndPlayerList';
+import PickGameButton from '../components/PickGameButton';
 ---
 <html lang="en">
   <head>
@@ -38,26 +14,19 @@ const players = playersQueue.map(q => {
       <div class="flex items-center gap-4">
         <a href="/add-player" class="px-4 py-2 bg-orange-500 text-white rounded hover:bg-orange-600 transition">Add Player</a>
         <a href="/player-stats" class="ml-4 px-4 py-2 bg-indigo-600 text-white rounded hover:bg-indigo-700 transition">Player Stats</a>
-        <a href="/game-stats" class="ml-4 px-4 py-2 bg-pink-600 text-white rounded hover:bg-pink-700 transition">Game Stats</a>
-        <button id="pick-game-btn" class="px-4 py-2 bg-teal-500 text-white rounded hover:bg-teal-600 transition">Pick Game</button>
+        <a href="/game-stats" class="ml-4 px-4 py-2 bg-indigo-600 text-white rounded hover:bg-indigo-700 transition">Game Stats</a>
+        <PickGameButton client:load />
         <div class="relative group">
           <button class="px-4 py-2 bg-teal-600 text-white rounded hover:bg-teal-700 transition focus:outline-none">Game Setup</button>
           <div class="absolute right-0 mt-2 w-48 bg-white rounded shadow-lg opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity z-10">
-            <a href="/start-game-session" class="block px-4 py-2 text-gray-700 hover:bg-teal-100">Start Game Session</a>
-            <a href="#" id="end-session-link" class="block px-4 py-2 text-gray-700 hover:bg-teal-100">End Game Session</a>
+            <a href="/start-game-session" class="block px-4 py-2 text-gray-800 hover:bg-gray-100">Start Game Session</a>
+            <a id="end-session-link" href="#" class="block px-4 py-2 text-gray-800 hover:bg-gray-100">End Game Session</a>
           </div>
-        </div>
+        </div>        
       </div>
     </nav>
-    <main class="max-w-7xl mx-auto mt-10 flex flex-col md:flex-row gap-8">
-      <section class="md:w-1/3 w-full bg-white rounded shadow p-6 mb-8 md:mb-0">
-        <PlayerList client:load players={players}/>
-      </section>
-      <section class="md:w-2/3 w-full bg-white rounded shadow p-6">
-        <BadmintonSession client:load />
-      </section>
-    </main>
-    <script>
+    <SessionAndPlayerList client:load />
+    <script type="module">
       // Show a styled modal popup if error query param is present
       window.addEventListener('DOMContentLoaded', () => {
         const params = new URLSearchParams(window.location.search);
@@ -82,18 +51,6 @@ const players = playersQueue.map(q => {
             const url = new URL(window.location.href);
             url.searchParams.delete('error');
             window.history.replaceState({}, document.title, url.pathname + url.search);
-          };
-        }
-        // Pick Game button logic
-        const pickGameBtn = document.getElementById('pick-game-btn');
-        if (pickGameBtn) {
-          pickGameBtn.onclick = async () => {
-            try {
-              const res = await fetch('/api/pick-game', { method: 'POST' });
-              location.reload(); // Reload the page to refresh BadmintonSession
-            } catch (err) {
-              alert('Error picking game');
-            }
           };
         }
         // End Game Session link logic
@@ -121,7 +78,14 @@ const players = playersQueue.map(q => {
               modal.remove();
             };
             document.getElementById('confirm-end-session').onclick = async () => {
-              await fetch('/api/end-session', { method: 'POST' });
+              // --- LocalStorage logic for ending session ---
+              // Clear badmintonSession, currentSession, gameHistory, playersQueue, playerGames
+              localStorage.setItem('badmintonSession', JSON.stringify({ courts: [] }));
+              localStorage.setItem('currentSession', JSON.stringify([]));
+              localStorage.setItem('gameHistory', JSON.stringify([]));
+              localStorage.setItem('playersQueue', JSON.stringify([]));
+              localStorage.setItem('playerGames', JSON.stringify([]));
+              localStorage.setItem('players', JSON.stringify([]));
               modal.remove();
               location.reload();
             };

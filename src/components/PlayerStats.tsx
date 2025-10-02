@@ -25,15 +25,13 @@ export default function PlayerStats() {
   const [gameHistory, setGameHistory] = useState<GameHistory[]>([]);
 
   useEffect(() => {
-    Promise.all([
-      fetch('/src/data/players.json').then(res => res.json()),
-      fetch('/src/data/playerGames.json').then(res => res.json()),
-      fetch('/src/data/gameHistory.json').then(res => res.json()),
-    ]).then(([players, playerGames, gameHistory]) => {
-      setPlayers(players || []);
-      setPlayerGames(playerGames || []);
-      setGameHistory(gameHistory || []);
-    });
+    // Load from localStorage instead of fetch
+    const players = JSON.parse(localStorage.getItem('players') || '[]');
+    const playerGames = JSON.parse(localStorage.getItem('playerGames') || '[]');
+    const gameHistory = JSON.parse(localStorage.getItem('gameHistory') || '[]');
+    setPlayers(players || []);
+    setPlayerGames(playerGames || []);
+    setGameHistory(gameHistory || []);
   }, []);
 
   function getCourtTime(guid: string) {

@@ -1,0 +1,41 @@
+# Node modules
+node_modules/
+
+# Build output
+dist/
+.astro/
+
+# System files
+.DS_Store
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Environment
+.env
+.env.*
+
+# VSCode
+.vscode/
+
+# Capacitor/iOS/Android build
+android/
+ios/
+
+# Misc
+*.local
+
+# Ignore lock files (optional, if you want reproducible builds, remove these lines)
+package-lock.json
+yarn.lock
+pnpm-lock.yaml
+
+# Only include code files (src, public, config, Astro, etc.)
+!src/
+!public/
+!astro.config.mjs
+!package.json
+!tsconfig.json
+!tailwind.config.js

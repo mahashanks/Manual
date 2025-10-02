@@ -20,15 +20,13 @@ export default function GameStats() {
   const [badmintonSession, setBadmintonSession] = useState<{ courts: { courtNumber: number; sessionId: string }[] }>({ courts: [] });
 
   useEffect(() => {
-    Promise.all([
-      fetch('/src/data/gameHistory.json').then(res => res.json()),
-      fetch('/src/data/players.json').then(res => res.json()),
-      fetch('/src/data/badmintonSession.json').then(res => res.json()),
-    ]).then(([gameHistory, players, badmintonSession]) => {
-      setGameHistory(gameHistory || []);
-      setPlayers(players || []);
-      setBadmintonSession(badmintonSession || { courts: [] });
-    });
+    // Load from localStorage instead of fetch
+    const gameHistory = JSON.parse(localStorage.getItem('gameHistory') || '[]');
+    const players = JSON.parse(localStorage.getItem('players') || '[]');
+    const badmintonSession = JSON.parse(localStorage.getItem('badmintonSession') || '{"courts": []}');
+    setGameHistory(gameHistory || []);
+    setPlayers(players || []);
+    setBadmintonSession(badmintonSession || { courts: [] });
   }, []);
 
   function getPlayerNames(guids: { guid: string }[]) {
